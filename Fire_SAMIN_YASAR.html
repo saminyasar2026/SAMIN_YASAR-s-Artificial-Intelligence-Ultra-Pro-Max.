@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>INFINITY SOCIAL • SAMIN YASAR AI | GLOBAL LIVE</title>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.157.0/build/three.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <style>
+        :root { --cyan: #00f0ff; --magenta: #ff2df0; --gold: #ffd700; }
+        * { margin:0; padding:0; box-sizing:border-box; user-select:none; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #000008; color:#e8f0ff; overflow-x:hidden; }
+        #bg-canvas { position:fixed; top:0; left:0; width:100%; height:100%; z-index:-2; pointer-events:none; }
+        .welcome-overlay { position:fixed; top:0; left:0; width:100%; height:100%; z-index:9999; background:#000; display:flex; flex-direction:column; align-items:center; justify-content:center; transition: opacity 1.2s ease; }
+        .welcome-overlay.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+        .welcome-overlay h1 { font-size:clamp(1.6rem,5vw,3rem); background:linear-gradient(135deg,#fff,#0ff,#f4f,#ffd700); -webkit-background-clip:text; background-clip:text; color:transparent; text-align:center; }
+        .welcome-overlay .enter-btn { margin-top:35px; padding:14px 45px; font-size:1.1rem; font-weight:bold; background:linear-gradient(135deg,#0ff,#a0f); border:none; border-radius:60px; color:#000; cursor:pointer; box-shadow:0 0 45px #0ff; }
+        .container { max-width:1400px; margin:0 auto; padding:10px 15px 30px; position:relative; z-index:10; }
+        .header { background:linear-gradient(135deg,#0a0c2e,#1a1040); border-radius:40px; padding:18px; text-align:center; border-bottom:3px solid var(--cyan); box-shadow:0 0 40px rgba(0,240,255,0.3); margin-bottom:22px; }
+        .header h1 { font-size:clamp(1.2rem,3vw,2rem); background:linear-gradient(135deg,#fff,#0ff,#ff66cc); -webkit-background-clip:text; background-clip:text; color:transparent; }
+        .badge-row { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:8px; }
+        .badge { background:rgba(0,0,0,0.5); border:1px solid var(--cyan); border-radius:30px; padding:4px 12px; font-size:0.65rem; color:#cff; }
+        .tabs { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin-bottom:18px; background:rgba(0,0,10,0.7); backdrop-filter:blur(12px); padding:8px; border-radius:36px; border:1px solid rgba(0,240,255,0.3); position:sticky; top:6px; z-index:50; }
+        .tab-btn { padding:7px 14px; background:rgba(0,0,0,0.5); border:1px solid rgba(0,240,255,0.5); border-radius:35px; cursor:pointer; font-weight:600; color:#bcf; font-size:0.7rem; transition:0.25s; white-space:nowrap; }
+        .tab-btn.active { background:linear-gradient(135deg,#0cf,#c4f); color:#000; box-shadow:0 0 20px var(--cyan); }
+        .tab-content { display:none; animation:fadeIn 0.4s ease; }
+        .tab-content.active { display:block; }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(12px);} to{opacity:1;transform:translateY(0);} }
+        .glass { background:rgba(8,15,35,0.78); backdrop-filter:blur(18px); border-radius:30px; border:1px solid rgba(0,240,255,0.4); box-shadow:0 15px 35px rgba(0,0,0,0.5); }
+        .chat-container { height:58vh; min-height:350px; display:flex; flex-direction:column; }
+        .chat-messages { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
+        .message { display:flex; }
+        .message.user { justify-content:flex-end; }
+        .message-content { background:rgba(20,30,60,0.85); border-radius:22px; padding:10px 16px; max-width:82%; line-height:1.5; font-size:0.85rem; border:1px solid rgba(255,255,255,0.1); word-break:break-word; }
+        .message.user .message-content { background:linear-gradient(135deg,#1a6dff,#9b30ff); }
+        .typing-dots span { display:inline-block; width:6px; height:6px; background:#fff; border-radius:50%; margin:0 3px; animation:dotBounce 1.2s infinite; }
+        @keyframes dotBounce { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-7px);} }
+        .models-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(120px,1fr)); gap:10px; margin-top:14px; max-height:50vh; overflow-y:auto; }
+        .model-card { background:rgba(14,22,50,0.7); border-radius:22px; padding:14px; text-align:center; cursor:pointer; border:1px solid #2a4c7a; transition:0.2s; }
+        .model-card:hover { border-color:var(--cyan); box-shadow:0 0 22px rgba(0,240,255,0.4); transform:translateY(-4px); }
+        .post-card, .reel-card, .qa-card { background:rgba(0,0,0,0.45); border-radius:22px; padding:14px; margin-bottom:12px; border-left:4px solid var(--cyan); }
+        .canvas-board { background:#020612; border-radius:22px; padding:8px; border:2px solid var(--cyan); }
+        #drawCanvas { background:#010108; border-radius:18px; cursor:crosshair; width:100%; height:auto; max-width:1000px; display:block; touch-action:none; }
+        button, .tool-btn { background:linear-gradient(135deg,#1a2d50,#0d1528); border:1px solid rgba(0,240,255,0.6); color:#fff; padding:8px 14px; border-radius:30px; margin:3px; cursor:pointer; font-weight:600; font-size:0.7rem; transition:0.2s; }
+        button:hover { transform:translateY(-2px); box-shadow:0 5px 18px rgba(0,240,255,0.4); }
+        input, textarea { background:#0a1020; border:1px solid rgba(0,240,255,0.5); color:#fff; padding:8px 14px; border-radius:40px; width:100%; margin:5px 0; font-size:0.8rem; outline:none; }
+        .gpu-sim { background:#000; border-radius:22px; padding:16px; border:2px solid #0f0; margin-top:14px; text-align:center; font-family:monospace; color:#0f0; }
+        .gpu-bar { height:16px; background:#111; border-radius:18px; overflow:hidden; margin:8px 0; border:1px solid #0f0; }
+        .gpu-fill { height:100%; background:linear-gradient(90deg,#0f0,#0ff,#0f0); border-radius:18px; transition:width 0.3s; animation:gpuGlow 1s infinite; }
+        @keyframes gpuGlow { 0%,100%{box-shadow:0 0 8px #0f0;} 50%{box-shadow:0 0 25px #0f0;} }
+        #three-container { width:100%; height:400px; border-radius:22px; overflow:hidden; border:2px solid var(--cyan); background:#010208; }
+        .vr-fullscreen { position:fixed; top:0; left:0; width:100%; height:100%; background:#000; z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+        .wiki-card { background: rgba(0,30,30,0.9); border: 1px solid #0ff; border-radius: 16px; padding: 10px 14px; margin-top: 8px; font-size: 0.8rem; }
+        .google-btn { display: inline-block; background: #1a0a30; border: 1px solid #f4f; color: #f4f; padding: 4px 12px; border-radius: 16px; margin-left: 8px; text-decoration: none; }
+        .status-badge { background:#0a0; padding:2px 10px; border-radius:40px; font-size:0.6rem; margin-left:12px; display:inline-block; }
+    </style>
+</head>
+<body>
+    <canvas id="bg-canvas"></canvas>
+    <div class="welcome-overlay" id="welcomeOverlay">
+        <h1>🌌 INFINITY SOCIAL CLOUD<br>SAMIN YASAR'S UNIVERSE</h1>
+        <p style="color:#ccf;">🌀 REAL-TIME • GLOBAL CONNECTION</p>
+        <button class="enter-btn" onclick="dismissWelcome()">🚀 ENTER</button>
+    </div>
+    <div class="container" id="mainApp">
+        <div class="header">
+            <h1>🌀 SAMIN YASAR • GLOBAL SOCIAL AI <span id="cloudStatus" class="status-badge">☁️ SYNCING</span></h1>
+            <div class="badge-row"><span class="badge">🌐 LIVE FEED</span><span class="badge">📚 WIKI+GOOGLE</span><span class="badge">🎬 3D</span><span class="badge">🥽 VR</span></div>
+        </div>
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('chat')">💬 AI Chat</button>
+            <button class="tab-btn" onclick="switchTab('models')">🧠 Models</button>
+            <button class="tab-btn" onclick="switchTab('social')">🌍 GLOBAL FEED</button>
+            <button class="tab-btn" onclick="switchTab('qa')">❓ Q&A</button>
+            <button class="tab-btn" onclick="switchTab('canvas')">🎨 Canva</button>
+            <button class="tab-btn" onclick="switchTab('3d')">🎬 3D</button>
+            <button class="tab-btn" onclick="switchTab('reels')">📱 REELS</button>
+            <button class="tab-btn" onclick="switchTab('gpu')">⚡ GPU</button>
+            <button class="tab-btn" onclick="switchTab('vr')">🥽 VR</button>
+            <button class="tab-btn" onclick="switchTab('profile')">👤 Profile</button>
+        </div>
+        <div id="chat-tab" class="tab-content active"><div class="chat-container glass"><div class="chat-messages" id="chatMessages"></div><div style="display:flex;gap:8px;padding:12px;"><input type="text" id="chatInput" placeholder="Ask anything... AI + Wiki + Google"><button onclick="sendInfinityMessage()">🚀 SEND</button></div></div></div>
+        <div id="models-tab" class="tab-content"><div class="glass" style="padding:16px;"><h2>🧠 200+ AI Models</h2><input type="text" id="modelSearch" placeholder="Search..." oninput="filterModels()"><div class="models-grid" id="modelsGrid"></div></div></div>
+        <div id="social-tab" class="tab-content"><div class="glass" style="padding:16px;"><h2>🌍 LIVE GLOBAL FEED</h2><div id="socialFeed"></div><input type="text" id="globalPost" placeholder="What's on your mind?"><button onclick="broadcastToAll()">🌎 POST TO WORLD</button></div></div>
+        <div id="qa-tab" class="tab-content"><div class="glass" style="padding:16px;"><h2>💬 COMMUNITY Q&A</h2><input type="text" id="newQuestion" placeholder="Ask a question..."><button onclick="postGlobalQuestion()">📝 ASK</button><div id="qaList"></div></div></div>
+        <div id="canvas-tab" class="tab-content"><div class="glass" style="padding:16px;"><h2>🎨 Canva</h2><div><button onclick="setCanvasColor('#ffffff')">⚪</button><button onclick="setCanvasColor('#ff3366')">❤️</button><button onclick="setCanvasColor('#00ffcc')">💚</button><button onclick="clearCanvas()">🧽 Clear</button><button onclick="downloadCanvas()">💾 Export</button></div><div class="canvas-board"><canvas id="drawCanvas" width="1000" height="500"></canvas></div></div></div>
+        <div id="3d-tab" class="tab-content"><div class="glass" style="padding:16px;"><h2>🎬 3D Studio</h2><button onclick="add3D('cube')">🧊 Cube</button><button onclick="add3D('sphere')">⚪ Sphere</button><button onclick="start3DAnim()">▶️ Animate</button><button onclick="stop3DAnim()">⏹ Stop</button><div id="three-container"></div></div></div>
+        <div id="reels-tab" class="tab-content"><div class="glass" style="padding:16px;"><h2>📱 REELS</h2><input id="reelName" placeholder="Title"><input id="reelUrl" placeholder="Video URL"><textarea id="reelDesc" placeholder="Description"></textarea><button onclick="publishReel()">🎥 PUBLISH</button><div id="reelsList"></div></div></div>
+        <div id="gpu-tab" class="tab-content"><div class="glass" style="padding:16px;"><h2>⚡ GPU Training</h2><div class="gpu-sim"><div>GPU: <span id="gpuPercent">0</span>%</div><div class="gpu-bar"><div class="gpu-fill" id="gpuFill" style="width:0%"></div></div><button onclick="startGPU()">▶ START</button><button onclick="stopGPU()">⏹ STOP</button></div></div></div>
+        <div id="vr-tab" class="tab-content"><div class="glass" style="padding:16px;text-align:center;"><button onclick="enterVR()" style="font-size:1rem;">🌌 ENTER VR</button></div></div>
+        <div id="profile-tab" class="tab-content"><div class="glass" style="padding:16px;text-align:center;"><input id="userName" placeholder="Name"><input id="userBio" placeholder="Bio"><button onclick="saveProfile()">💾 SAVE</button><div id="profileView"></div></div></div>
+    </div>
+    <script>
+        // ----------------------------- YOUR FIREBASE CONFIG HERE -----------------------------
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT.appspot.com",
+            messagingSenderId: "123456789012",
+            appId: "1:123456789012:web:abcdef"
+        };
+        // ------------------------------------------------------------------------------------
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+        let currentUser = { uid: null, name: "Explorer" };
+        auth.signInAnonymously().catch(e=>console.warn);
+        auth.onAuthStateChanged(user=>{ if(user){ currentUser.uid=user.uid; loadUser(); startRealtimeFeed(); startRealtimeQA(); startRealtimeReels(); document.getElementById('cloudStatus').innerText='🌐 GLOBAL LIVE'; } });
+        
+        async function loadUser(){ let doc=await db.collection("users").doc(currentUser.uid).get(); if(doc.exists){ currentUser.name=doc.data().name; document.getElementById('userName').value=currentUser.name; } else await db.collection("users").doc(currentUser.uid).set({name:"Cosmic User",bio:""}); updateProfileUI(); }
+        async function saveProfile(){ let newName=document.getElementById('userName').value.trim()||"Starlight"; await db.collection("users").doc(currentUser.uid).set({name:newName,bio:document.getElementById('userBio').value},{merge:true}); currentUser.name=newName; updateProfileUI(); alert("Saved to cloud!"); }
+        function updateProfileUI(){ document.getElementById('profileView').innerHTML=`<h3>${currentUser.name}</h3>`; }
+        
+        // SOCIAL FEED (GLOBAL)
+        async function broadcastToAll(){ let text=document.getElementById('globalPost').value.trim(); if(!text)return; await db.collection("posts").add({authorId:currentUser.uid, authorName:currentUser.name, content:text, timestamp:Date.now(), likes:0}); document.getElementById('globalPost').value=''; }
+        function startRealtimeFeed(){ db.collection("posts").orderBy("timestamp","desc").limit(30).onSnapshot(snap=>{ let html=[]; snap.forEach(d=>{ let p=d.data(); html.push(`<div class="post-card"><strong>🌍 ${p.authorName}</strong><p>${p.content}</p><small>${new Date(p.timestamp).toLocaleString()} ❤️ ${p.likes}</small><button onclick="likePost('${d.id}')">👍 Like</button></div>`); }); document.getElementById('socialFeed').innerHTML=html.join('')||"<p>No posts yet.</p>"; }); }
+        window.likePost=async(id)=>{ let ref=db.collection("posts").doc(id); let doc=await ref.get(); if(doc.exists) ref.update({likes:(doc.data().likes||0)+1}); };
+        
+        // Q&A
+        async function postGlobalQuestion(){ let q=document.getElementById('newQuestion').value.trim(); if(!q)return; await db.collection("questions").add({authorId:currentUser.uid,authorName:currentUser.name,question:q,answers:[],timestamp:Date.now()}); document.getElementById('newQuestion').value=''; }
+        function startRealtimeQA(){ db.collection("questions").orderBy("timestamp","desc").limit(30).onSnapshot(snap=>{ let html=[]; snap.forEach(d=>{ let q=d.data(); html.push(`<div class="qa-card"><strong>❓ ${q.question}</strong> by ${q.authorName}<div>${q.answers.map(a=>`<p><b>${a.by}:</b> ${a.text}</p>`).join('')||'<i>No answers</i>'}</div><button onclick="answerQ('${d.id}')">💬 Answer</button></div>`); }); document.getElementById('qaList').innerHTML=html.join('')||"<p>No questions.</p>"; }); }
+        window.answerQ=async(id)=>{ let ans=prompt("Your answer:"); if(!ans)return; let ref=db.collection("questions").doc(id); let doc=await ref.get(); let arr=doc.data().answers||[]; arr.push({by:currentUser.name,text:ans}); await ref.update({answers:arr}); };
+        
+        // REELS
+        async function publishReel(){ let title=document.getElementById('reelName').value.trim(); let url=document.getElementById('reelUrl').value.trim(); if(!title||!url)return alert("Need title & URL"); await db.collection("reels").add({title,url,desc:document.getElementById('reelDesc').value,authorName:currentUser.name,likes:0,timestamp:Date.now()}); document.getElementById('reelName').value='';document.getElementById('reelUrl').value='';document.getElementById('reelDesc').value=''; }
+        function startRealtimeReels(){ db.collection("reels").orderBy("timestamp","desc").limit(20).onSnapshot(snap=>{ let html=[]; snap.forEach(d=>{ let r=d.data(); let embed=r.url.includes("youtube")?`<iframe width="100%" height="180" src="https://www.youtube.com/embed/${r.url.split('v=')[1]?.split('&')[0]}" frameborder="0"></iframe>`:`<a href="${r.url}" target="_blank">Watch Video</a>`; html.push(`<div class="reel-card"><strong>🎥 ${r.title}</strong> by ${r.authorName}<p>${r.desc||''}</p>${embed}<button onclick="likeReel('${d.id}')">❤️ ${r.likes} Likes</button></div>`); }); document.getElementById('reelsList').innerHTML=html.join('')||"<p>No reels yet.</p>"; }); }
+        window.likeReel=async(id)=>{ let ref=db.collection("reels").doc(id); let doc=await ref.get(); if(doc.exists) ref.update({likes:(doc.data().likes||0)+1}); };
+        
+        // ==================== LOCAL FUNCTIONS (Canvas, 3D, Chat, GPU, VR) ====================
+        const superModelsList=["GPT-6","Claude 4","Gemini Ultra","Meta Llama 4","DeepSeek-R3"]; for(let i=5;i<200;i++) superModelsList.push(`AI-${i}`);
+        let filteredModels=[...superModelsList];
+        function loadModelsGrid(){ let grid=document.getElementById('modelsGrid'); grid.innerHTML=filteredModels.slice(0,50).map(m=>`<div class="model-card" onclick="alert('${m} ready')">${m}</div>`).join(''); }
+        function filterModels(){ let q=document.getElementById('modelSearch').value.toLowerCase(); filteredModels=q?superModelsList.filter(m=>m.toLowerCase().includes(q)):[...superModelsList]; loadModelsGrid(); }
+        async function fetchWiki(q){ try{ let res=await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`); if(res.ok){ let d=await res.json(); return `<div class="wiki-card"><b>📚 ${d.title}</b><br>${d.extract.substring(0,200)}...<br><a href="${d.content_urls.desktop.page}" target="_blank">Read more</a></div>`; } return null; }catch(e){return null;} }
+        async function sendInfinityMessage(){ let inp=document.getElementById('chatInput'); let msg=inp.value.trim(); if(!msg)return; addChatMsg('user',msg); inp.value=''; showTyping(); setTimeout(async()=>{ hideTyping(); let wiki=await fetchWiki(msg); let google=`<a class="google-btn" href="https://www.google.com/search?q=${encodeURIComponent(msg)}" target="_blank">🔍 Google Search</a>`; addChatMsg('bot',(wiki||"🌐 No Wikipedia summary.")+"<br>"+google); },600); }
+        function addChatMsg(role,content){ let d=document.getElementById('chatMessages'); let m=document.createElement('div'); m.className=`message ${role}`; m.innerHTML=`<div class="message-content">${content}</div>`; d.appendChild(m); d.scrollTop=d.scrollHeight; }
+        function showTyping(){ let d=document.getElementById('chatMessages'); let t=document.createElement('div'); t.id='typing'; t.className='message bot'; t.innerHTML='<div class="message-content typing-dots"><span>.</span><span>.</span><span>.</span></div>'; d.appendChild(t); }
+        function hideTyping(){ let t=document.getElementById('typing'); if(t)t.remove(); }
+        let canvas,ctx,draw=false,color='#fff';
+        function initCanvas(){ canvas=document.getElementById('drawCanvas'); ctx=canvas.getContext('2d'); canvas.width=1000;canvas.height=500; ctx.fillStyle='#010108'; ctx.fillRect(0,0,1000,500); ctx.strokeStyle=color; ctx.lineWidth=4; canvas.addEventListener('mousedown',()=>draw=true); canvas.addEventListener('mouseup',()=>draw=false); canvas.addEventListener('mousemove',e=>{if(draw){let p=getCoord(e);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.beginPath();ctx.moveTo(p.x,p.y);}}); canvas.addEventListener('touchmove',e=>{e.preventDefault();if(draw){let p=getTouch(e);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.beginPath();ctx.moveTo(p.x,p.y);}}); }
+        function getCoord(e){let rect=canvas.getBoundingClientRect();let sx=canvas.width/rect.width;let sy=canvas.height/rect.height;return{x:(e.clientX-rect.left)*sx,y:(e.clientY-rect.top)*sy};}
+        function getTouch(e){let rect=canvas.getBoundingClientRect();let t=e.touches[0];let sx=canvas.width/rect.width;let sy=canvas.height/rect.height;return{x:(t.clientX-rect.left)*sx,y:(t.clientY-rect.top)*sy};}
+        function setCanvasColor(c){color=c;if(ctx)ctx.strokeStyle=c;}
+        function clearCanvas(){ctx.fillStyle='#010108';ctx.fillRect(0,0,canvas.width,canvas.height);}
+        function downloadCanvas(){let a=document.createElement('a');a.download='art.png';a.href=canvas.toDataURL();a.click();}
+        let scene3d,cam3d,render3d,objs=[],animId=null;
+        function init3D(){let cont=document.getElementById('three-container');if(!cont||render3d)return;scene3d=new THREE.Scene();cam3d=new THREE.PerspectiveCamera(50,cont.clientWidth/cont.clientHeight,0.1,1000);cam3d.position.set(5,5,8);render3d=new THREE.WebGLRenderer();render3d.setSize(cont.clientWidth,cont.clientHeight);cont.appendChild(render3d.domElement);scene3d.add(new THREE.AmbientLight(0x336699));scene3d.add(new THREE.DirectionalLight());function loop(){requestAnimationFrame(loop);render3d.render(scene3d,cam3d);}loop();}
+        function add3D(type){init3D();let geo=type==='cube'?new THREE.BoxGeometry(1,1,1):new THREE.SphereGeometry(0.8,32,32);let mat=new THREE.MeshStandardMaterial({color:0x44aaff});let mesh=new THREE.Mesh(geo,mat);mesh.position.set((Math.random()-0.5)*4,(Math.random()-0.5)*3,(Math.random()-0.5)*4);scene3d.add(mesh);objs.push(mesh);}
+        function start3DAnim(){if(animId)return;function anim(){animId=requestAnimationFrame(anim);objs.forEach(o=>{o.rotation.x+=0.01;o.rotation.y+=0.02;});render3d.render(scene3d,cam3d);}anim();}
+        function stop3DAnim(){if(animId){cancelAnimationFrame(animId);animId=null;}}
+        let gpuInterval=null,gpuVal=0;
+        function startGPU(){if(gpuInterval)return;gpuInterval=setInterval(()=>{gpuVal+=Math.random()*3;if(gpuVal>100)gpuVal=100;document.getElementById('gpuPercent').innerText=Math.floor(gpuVal);document.getElementById('gpuFill').style.width=gpuVal+'%';if(gpuVal>=100){clearInterval(gpuInterval);gpuInterval=null;alert("Training done!");}},200);}
+        function stopGPU(){if(gpuInterval){clearInterval(gpuInterval);gpuInterval=null;}}
+        function enterVR(){let div=document.createElement('div');div.className='vr-fullscreen';div.innerHTML=`<button onclick="this.parentElement.remove()" style="position:absolute;top:20px;right:20px;">✕</button><div id="vrCanvas"></div>`;document.body.appendChild(div);let scene=new THREE.Scene();let cam=new THREE.PerspectiveCamera(80,window.innerWidth/window.innerHeight,0.1,1000);let ren=new THREE.WebGLRenderer();ren.setSize(window.innerWidth,window.innerHeight);document.getElementById('vrCanvas').appendChild(ren.domElement);let torus=new THREE.Mesh(new THREE.TorusKnotGeometry(1.5,0.4,100,16),new THREE.MeshStandardMaterial({color:0x0ff}));scene.add(torus);scene.add(new THREE.AmbientLight());let light=new THREE.PointLight(0xff66cc,1);light.position.set(2,3,4);scene.add(light);cam.position.z=6;function anim(){requestAnimationFrame(anim);torus.rotation.x+=0.01;torus.rotation.y+=0.02;ren.render(scene,cam);}anim();}
+        function dismissWelcome(){document.getElementById('welcomeOverlay').classList.add('hidden');}
+        function switchTab(tab){document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.getElementById(tab+'-tab').classList.add('active');if(tab==='canvas')initCanvas();if(tab==='3d')init3D();if(tab==='models')loadModelsGrid();}
+        loadModelsGrid(); initCanvas(); setTimeout(()=>document.getElementById('welcomeOverlay').classList.add('hidden'),5000);
+    </script>
+</body>
+</html>
